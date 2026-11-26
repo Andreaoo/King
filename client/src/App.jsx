@@ -3,6 +3,7 @@ import { io } from "socket.io-client";
 import Chat from "./chat/Chat.jsx";
 import ScoreChart from "./ScoreChart.jsx";
 import LuckBoard from "./LuckBoard.jsx";
+import { useFelt, feltStyle, FeltPicker, FeltLayer } from "./Felt.jsx";
 import { useAccount } from "./account/useAccount.js";
 import { getGuest, supabase } from "./account/supabase.js";
 import { AuthForms, ProfileScreen, StatsScreen, Avatar, ACCOUNT_CSS } from "./account/AccountScreens.jsx";
@@ -537,6 +538,13 @@ function Home({ view, setView, name, setName, difficulty, setDifficulty, gameTyp
       </div>
     </>
   );
+  // in cima al pannello ospite: si torna alla scelta ospite / accedi / registrati
+  const guestHead = (
+    <div className="guest-head">
+      <button className="guest-back" onClick={() => { setView("home"); setPanel("choose"); }}>← Indietro</button>
+      <span className="guest-tag">GIOCA COME OSPITE</span>
+    </div>
+  );
   const accountBar = logged && (
     <div className="acc-bar">
       <Avatar name={account.profile?.nickname} />
@@ -584,10 +592,10 @@ function Home({ view, setView, name, setName, difficulty, setDifficulty, gameTyp
           <>{accountBar}<button className="btn primary wide" onClick={onJoinInvite}>ENTRA NELLA PARTITA</button></>
         ) : shown === "guest" ? (
           <>
-            <div className="guest-tag">GIOCA COME OSPITE</div>
+            {guestHead}
             {nameField}
             <button className="btn primary wide" onClick={onJoinInvite}>ENTRA NELLA PARTITA</button>
-            <button className="link-back center" onClick={() => setPanel("choose")}>← Accedi o registrati invece</button>
+            <button className="link-back center" onClick={() => setPanel("choose")}>Preferisci <b>accedere</b> o <b>registrarti</b>?</button>
           </>
         ) : (
           <><p className="acc-note">Come vuoi entrare? Dopo l’accesso entri subito nella stanza.</p>{entry}</>
@@ -614,12 +622,12 @@ function Home({ view, setView, name, setName, difficulty, setDifficulty, gameTyp
   } else if (shown === "guest") {
     body = (
       <>
-        <div className="guest-tag">GIOCA COME OSPITE</div>
+        {guestHead}
         {nameField}
         {playBox}
         <div className="acc-links">
           <button onClick={() => setPanel("stats")}>📊 Le mie statistiche da ospite</button>
-          <button onClick={() => setPanel("choose")}>← Accedi o registrati</button>
+          <button onClick={() => { setView("home"); setPanel("choose"); }}>Preferisci <b>accedere</b> o <b>registrarti</b>?</button>
         </div>
       </>
     );
@@ -849,15 +857,6 @@ function Lobby({ state, pid, onStart, onConfig, onSetTeam, onLeave, onKick, onRe
       <button className="btn share" onClick={share}>
         {copied === "invito" ? "✓ Invito copiato negli appunti" : "📤 CONDIVIDI INVITO"}
       </button>
-      <div className="invite-link" title={inviteUrl}>
-        <span>{inviteUrl.replace(/^https?:\/\//, "")}</span>
-        <button onClick={() => copy(inviteUrl, "link")}>{copied === "link" ? "✓" : "Copia"}</button>
-      </div>
-      {isOwner && (
-        <button className="link-back small" onClick={() => {
-          if (confirm("Creare un nuovo invito? Il link e il codice attuali smetteranno di funzionare (chi è già nella stanza resta dentro).")) onNewInvite();
-        }}>🔄 Nuovo link e codice (annulla quelli vecchi)</button>
-      )}
 
       <div className="roster">
         <div className="roster-head"><span>GIOCATORI</span><span>{humans.length}/4 · {free > 0 ? `${free} ${free === 1 ? "posto libero" : "posti liberi"}` : "stanza piena"}</span></div>
@@ -881,6 +880,10 @@ function Lobby({ state, pid, onStart, onConfig, onSetTeam, onLeave, onKick, onRe
       </div>
 
       {state.gameType === "teams" && <TeamsBox state={state} pid={pid} onSetTeam={onSetTeam} />}
+
+      <div className="field">Il tuo tappeto (lo vedi solo tu)
+        <div style={{ marginTop: 8 }}><FeltPicker /></div>
+      </div>
 
       {isOwner ? (
         <>
@@ -1106,6 +1109,7 @@ const MODE_TITLES = {
 /* ---------------- GAME ---------------- */
 function Game({ state: s, pid, guardedAct, onPlay, onTrump, onBlind, onPass, onNext, onLeave }) {
   const [showSidebar, setShowSidebar] = useState(false);
+  const [felt] = useFelt();                       // tappeto scelto da questo giocatore
   const seat = s.youSeat;
   const myTurn = s.turn === seat;
   const isOwner = s.isOwner || s.ownerOffline;   // proprietario offline: chiunque può andare avanti
@@ -1183,6 +1187,8 @@ function Game({ state: s, pid, guardedAct, onPlay, onTrump, onBlind, onPass, onN
         <div className="side-overlay" onClick={() => setShowSidebar(false)}>
           <aside className="ck-side open" onClick={(e) => e.stopPropagation()}>
             <button className="side-close" onClick={() => setShowSidebar(false)}>✕</button>
+            <div className="side-title">TAPPETO</div>
+            <FeltPicker compact />
             <div className="side-title">MODALITÀ</div>
             <ol className="mode-list">
               {(s.playOrder || []).map((realIdx, pos) => {
@@ -1228,7 +1234,8 @@ function Game({ state: s, pid, guardedAct, onPlay, onTrump, onBlind, onPass, onN
         </div>
       )}
 
-      <div className={`ck-table ${s.modeKey === "domino" ? "is-domino" : ""}`}>
+      <div className={`ck-table ${s.modeKey === "domino" ? "is-domino" : ""}`} style={feltStyle(felt)}>
+        <FeltLayer felt={felt} />
         {s.players.map((p, i) => (
           <div key={i} className={`seat ${seatOf(i)} ${s.gameType === "teams" ? (s.teams[i] === 0 ? "tblu" : "trossa") : ""} ${s.turn === i ? "active" : ""} ${s.collecting === i ? "won" : ""}`}>
             <span className="seat-name">{p.bot ? "🤖" : "👤"} {p.name}{i === seat ? " (tu)" : ""}{!p.connected && " 🔌"}</span>
@@ -1865,6 +1872,10 @@ function Style() {
     .home-cover { display:block; width:min(500px, calc(100vw - 32px)); height:auto; aspect-ratio:3/2; margin:0 auto;
       border-radius:20px; object-fit:cover; box-shadow:0 18px 44px rgba(0,0,0,.45), 0 0 0 1px rgba(217,178,95,.35); }
     .guest-tag { font-size:11px; font-weight:700; letter-spacing:.16em; color:var(--gold); margin:0 0 10px; }
+    .guest-head { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:-4px 0 12px; }
+    .guest-head .guest-tag { margin:0; }
+    .guest-back { background:none; border:none; padding:6px 0; color:var(--paper); font-size:15px; -webkit-appearance:none; cursor:pointer; }
+    .link-back.center b { color:var(--gold); }
     .invite-card { display:flex; flex-direction:column; gap:4px; padding:12px 14px; margin-bottom:14px; border-radius:12px;
       background:rgba(255,255,255,.06); border:1px solid rgba(255,255,255,.14); font-size:14px; }
     .invite-card:not(.ok):not(.bad) { flex-direction:row; align-items:center; gap:10px; }
@@ -1990,7 +2001,7 @@ function Style() {
     .game .ck-topbar, .game .ck-progress { flex:0 0 auto; }
 
     .ck-table-wrap { flex:1; display:flex; flex-direction:column; padding:12px; }
-    .ck-table { position:relative; flex:1; border-radius:20px; min-height:320px;
+    .ck-table { position:relative; isolation:isolate; flex:1; border-radius:20px; min-height:320px;
       /* panno pulito, senza cornice: la scena resta sul feltro come in un tavolo vero */
       background:radial-gradient(80% 80% at 50% 45%, #16794a 0%, #0e5a34 68%, #0a3d26 100%);
       border:none; box-shadow:inset 0 0 90px rgba(0,0,0,.34); }

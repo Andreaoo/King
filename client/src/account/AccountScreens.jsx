@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { supabase, setRemember, getRemember, authError, getGuest } from "./supabase.js";
+import { FeltPicker, FeltEditor, useFelt } from "../Felt.jsx";
 
 // nome e cognome: lettere (anche accentate), spazi, apostrofo, trattino e punto
 const FULLNAME_RE = /^\p{L}[\p{L}'’ .-]{1,49}$/u;
@@ -133,6 +134,8 @@ export function ProfileScreen({ account, onBack, onStats, onLoggedOut, serverUrl
   const [err, setErr] = useState("");
   const [pw, setPw] = useState(null);       // null | { a, b }
   const [busy, setBusy] = useState(false);
+  const [felt] = useFelt();
+  const [editFelt, setEditFelt] = useState(false);
   useEffect(() => setNick(profile?.nickname || ""), [profile?.nickname]);
   const flash = (m) => { setMsg(m); setErr(""); setTimeout(() => setMsg(""), 5000); };
 
@@ -191,6 +194,15 @@ export function ProfileScreen({ account, onBack, onStats, onLoggedOut, serverUrl
       </div>
       {msg && <p className="acc-info">{msg}</p>}
       {err && <p className="err" role="alert">{err}</p>}
+      <div className="acc-card">
+        <div className="st-h">🎨 Tappeto del tavolo</div>
+        <p className="acc-note left">Quello selezionato è il tuo tappeto predefinito: lo ritrovi in ogni partita, su ogni dispositivo.</p>
+        <FeltPicker />
+        <button className="btn ghost wide fe-open" disabled={felt.k === "green"} onClick={() => setEditFelt(true)}>
+          {felt.k === "green" ? "Il verde classico non ha regolazioni" : `🛠 REGOLA «${felt.name}»`}
+        </button>
+      </div>
+      {editFelt && <FeltEditor felt={felt} onClose={() => setEditFelt(false)} />}
       <button className="btn primary wide" onClick={onStats}>📊 STATISTICHE</button>
       {pw ? (
         <div className="acc-card">
@@ -377,6 +389,8 @@ export const ACCOUNT_CSS = `
 .acc-check input { width:20px; height:20px; accent-color:var(--gold); }
 .acc-info { margin:0 0 12px; padding:10px 12px; border-radius:10px; background:rgba(76,210,126,.12); border:1px solid rgba(76,210,126,.4); font-size:13.5px; line-height:1.45; }
 .acc-note { font-size:12.5px; color:#cfe0d4; line-height:1.45; margin:0 0 12px; text-align:center; }
+.acc-note.left { text-align:left; }
+.fe-open { margin-top:12px; padding:12px; font-size:14px; }
 .acc-links { display:flex; flex-direction:column; align-items:center; gap:4px; margin-top:12px; }
 .acc-links button { background:none; border:none; color:#cfe0d4; font-size:13.5px; padding:6px; -webkit-appearance:none; }
 .acc-links b { color:var(--gold); }

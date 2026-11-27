@@ -392,7 +392,7 @@ export class GameRoom {
         this.decider = this.partnerOf(s);
         // le carte si distribuiscono subito: tutti e 4 le vedono mentre la coppia sceglie
         // il gioco, e la mano poi si gioca con queste stesse carte (vedi startMode)
-        this.hands = dealCards(shuffleDeck(createDeck()));
+        this.hands = dealCards(shuffleDeck(createDeck()), 4, s);   // prima carta a chi apre, poi in giro orario
         this.preDealt = true;
         this.phase = "propose";
         this.status = "choosing";
@@ -476,7 +476,9 @@ export class GameRoom {
     startMode() {
         // carte già date durante la contrattazione (coppie); altrimenti, o se si
         // rimescola per i 4 estremi del Domino, si distribuisce adesso
-        const dealt = this.preDealt ? this.hands : dealCards(shuffleDeck(createDeck()));
+        // la prima carta va a chi apre la mano, poi una a testa in giro orario
+        const opener = this.gameType === "teams" ? this.proposer : (this.startSeat + this.modeIndex) % 4;
+        const dealt = this.preDealt ? this.hands : dealCards(shuffleDeck(createDeck()), 4, opener);
         this.preDealt = false;
         this.hands = dealt;
         this.table = [];

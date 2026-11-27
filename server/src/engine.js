@@ -3,6 +3,8 @@
 // Logica pura, nessuna dipendenza. Allineato alla versione locale.
 // ============================================================================
 
+import { randomInt } from "crypto";
+
 export const SUITS = ["hearts", "diamonds", "clubs", "spades"];
 export const RANKS = ["2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K", "A"];
 export const rankValue = (r) => RANKS.indexOf(r);
@@ -47,17 +49,22 @@ export function createDeck() {
   for (const s of SUITS) for (const r of RANKS) d.push({ suit: s, rank: r, id: `${r}-${s}` });
   return d;
 }
+// Mescolata: Fisher–Yates con numeri casuali CRITTOGRAFICI (crypto.randomInt, imparziale).
+// Ogni mano parte da un mazzo nuovo mescolato da zero: nessun legame tra una mano e
+// l'altra né tra una partita e l'altra; tutte le 52! disposizioni sono ugualmente probabili.
 export function shuffleDeck(deck) {
   const d = [...deck];
   for (let i = d.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
+    const j = randomInt(i + 1);              // 0 ≤ j ≤ i, uniforme
     [d[i], d[j]] = [d[j], d[i]];
   }
   return d;
 }
-export function dealCards(deck, n = 4) {
+// Distribuzione come al tavolo: UNA carta a testa, in giro orario (lo stesso verso dei
+// turni: posto+1), partendo da `first` (chi apre la mano), finché il mazzo è finito.
+export function dealCards(deck, n = 4, first = 0) {
   const hands = Array.from({ length: n }, () => []);
-  deck.forEach((c, i) => hands[i % n].push(c));
+  deck.forEach((c, i) => hands[(first + i) % n].push(c));
   return hands.map((h) => h.sort((a, b) =>
     a.suit === b.suit ? rankValue(a.rank) - rankValue(b.rank) : SUITS.indexOf(a.suit) - SUITS.indexOf(b.suit)));
 }

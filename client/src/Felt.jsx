@@ -19,6 +19,10 @@ export const FELTS = [
     bg: "radial-gradient(90% 80% at 50% 45%, #2161c0 0%, #133f86 60%, #0a2150 100%)" },
 ];
 const MAX_CUSTOM = 12;
+// INTERRUTTORE delle foto personali come tappeto. Ora SPENTO: si vedono solo i 4 tappeti di
+// serie e non si possono aggiungere foto. Niente è stato cancellato (codice, foto già salvate
+// e database restano): per riattivare tutto basta mettere true.
+export const CUSTOM_FELTS_ENABLED = false;
 const SEL_KEY = "ck_felt";
 const LOCAL_KEY = "ck_felts_custom";
 const PREFS_KEY = "ck_felt_prefs";   // regolazioni: { [tappeto]: { zoom, x, y, shade } }
@@ -50,7 +54,17 @@ const getSel = () => { try { return localStorage.getItem(SEL_KEY) || "green"; } 
 const putSel = (k) => { try { localStorage.setItem(SEL_KEY, k); } catch { /* ignora */ } };
 const custom = (row) => ({ k: `custom:${row.id}`, id: row.id, name: "La tua foto", img: row.image, shade: 0.3, fit: "cover", custom: true, bg: "#0a3d26" });
 
+// funzione spenta: sul dispositivo non restano foto personali né una foto scelta come tappeto
+function purgeLocalPhotos() {
+  writeLocal([]);
+  if (getSel().startsWith("custom:")) putSel("green");
+  const p = readPrefs();
+  const keep = Object.fromEntries(Object.entries(p).filter(([k]) => !k.startsWith("custom:")));
+  if (Object.keys(keep).length !== Object.keys(p).length) writePrefs(keep);
+}
+
 async function sync() {
+  if (!CUSTOM_FELTS_ENABLED) purgeLocalPhotos();
   const { data } = await supabase.auth.getSession();
   const user = data.session?.user || null;
   store.userId = user?.id || null;
@@ -159,7 +173,8 @@ export function useFelt() {
     window.addEventListener("ck:felt", on);
     return () => window.removeEventListener("ck:felt", on);
   }, []);
-  const all = [...FELTS, ...store.customs];
+  // con l'interruttore spento le foto personali non compaiono (e una foto scelta prima vale come «Verde»)
+  const all = CUSTOM_FELTS_ENABLED ? [...FELTS, ...store.customs] : FELTS;
   const sel = all.find((f) => f.k === getSel()) || FELTS[0];
   return [sel, selectFelt, all];
 }
@@ -216,16 +231,18 @@ export function FeltPicker({ compact }) {
             {f.custom && <button className="felt-del" onClick={() => onRemove(f)} aria-label="Rimuovi questa foto">✕</button>}
           </div>
         ))}
-        <div className="felt-cell">
-          <button className="felt-opt add" onClick={() => fileRef.current?.click()} disabled={busy}>
-            <span className="felt-thumb add">{busy ? "…" : "+"}</span>
-            <span className="felt-name">{busy ? "Carico…" : "Tua foto"}</span>
-          </button>
-          <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFile} />
-        </div>
+        {CUSTOM_FELTS_ENABLED && (
+          <div className="felt-cell">
+            <button className="felt-opt add" onClick={() => fileRef.current?.click()} disabled={busy}>
+              <span className="felt-thumb add">{busy ? "…" : "+"}</span>
+              <span className="felt-name">{busy ? "Carico…" : "Tua foto"}</span>
+            </button>
+            <input ref={fileRef} type="file" accept="image/*" style={{ display: "none" }} onChange={onFile} />
+          </div>
+        )}
       </div>
       {err && <p className="felt-err">{err}</p>}
-      {!store.userId && !compact && store.customs.length > 0 && (
+      {CUSTOM_FELTS_ENABLED && !store.userId && !compact && store.customs.length > 0 && (
         <p className="felt-hint">Le tue foto sono salvate su questo dispositivo. Accedi con un account per ritrovarle ovunque.</p>
       )}
     </div>

@@ -753,6 +753,10 @@ export class GameRoom {
         const ok = playerId === this.ownerId
             || ((!owner || !owner.connected) && this.players.some((x) => x.id === playerId && !x.bot));
         if (!ok) return;
+        // si passa alla mano successiva SOLO a mano finita: un secondo «Mano successiva»
+        // (doppio tocco, due giocatori insieme, ordine ripetuto dopo una riconnessione)
+        // arriverebbe a mano già distribuita e la salterebbe. Così viene ignorato.
+        if (this.status !== "modeEnd") return;
         if (this.gameType === "teams") {
             this.handsPlayed += 1;
             if (this.matchOver()) { this.status = "gameOver"; this.stopWatchdog(); this.emit(); return; }

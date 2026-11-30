@@ -1346,6 +1346,11 @@ function makeHighlighter(modeKey) {
 /* ---------------- END SCREEN ---------------- */
 function EndScreen({ s, isOwner, onNext, onLeave }) {
   const isOver = s.status === "gameOver";
+  // un solo «Mano successiva» per mano: il doppio tocco non manda il comando due volte
+  const handKey = `${s.modeIndex}|${s.handsPlayed}|${(s.scoreHistory || []).length}`;
+  const [sentFor, setSentFor] = useState(null);
+  const sent = sentFor === handKey;
+  const next = () => { if (sent) return; setSentFor(handKey); onNext(); };
 
   // ---- gioco a coppie: conta la squadra, i singoli sono di contorno ----
   if (s.gameType === "teams") {
@@ -1394,7 +1399,7 @@ function EndScreen({ s, isOwner, onNext, onLeave }) {
         {isOver ? (
           <button className="btn primary wide" onClick={onLeave}>TORNA AL MENU</button>
         ) : isOwner ? (
-          <button className="btn primary wide" onClick={onNext}>MANO SUCCESSIVA →</button>
+          <button className="btn primary wide" onClick={next} disabled={sent}>MANO SUCCESSIVA →</button>
         ) : <div className="waiting">In attesa del proprietario…</div>}
         {!isOver && <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={onLeave}>Esci</button>}
       </div>
@@ -1444,7 +1449,7 @@ function EndScreen({ s, isOwner, onNext, onLeave }) {
             </tbody>
           </table>
           {isOwner ? (
-            <button className="btn primary wide" onClick={onNext}>
+            <button className="btn primary wide" onClick={next} disabled={sent}>
               {s.modeIndex + 1 >= 13 ? "CLASSIFICA FINALE" : "MANO SUCCESSIVA →"}
             </button>
           ) : <div className="waiting">In attesa del proprietario…</div>}

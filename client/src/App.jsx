@@ -4,6 +4,7 @@ import Chat from "./chat/Chat.jsx";
 import ScoreChart from "./ScoreChart.jsx";
 import LuckBoard from "./LuckBoard.jsx";
 import { useFelt, feltStyle, FeltPicker, FeltLayer } from "./Felt.jsx";
+import { useUpdate, reloadFor } from "./updater.js";
 import { useAccount } from "./account/useAccount.js";
 import { getGuest, supabase } from "./account/supabase.js";
 import { AuthForms, ProfileScreen, StatsScreen, Avatar, ACCOUNT_CSS } from "./account/AccountScreens.jsx";
@@ -325,8 +326,16 @@ export default function App() {
     if (connStatus !== "connecting") { const tm = setTimeout(fire, 8000); return () => clearTimeout(tm); }
   }, [appReady, connStatus]);
 
-  const connBanner = <ConnBanner status={connStatus} replaced={replaced}
-    onTakeBack={() => { replacedRef.current = false; setReplaced(false); socketRef.current?.connect(); }} />;
+  // versione nuova sul server: fuori dalla partita si ricarica subito, in partita si chiede
+  const update = useUpdate();
+  const triedReload = () => { try { return sessionStorage.getItem("ck_reloaded_for") === update; } catch { return false; } };
+  const updateShown = !!update && (!!state || triedReload());
+  useEffect(() => { if (update && !state) reloadFor(update); }, [update]); // eslint-disable-line
+  const connBanner = <>{updateShown && (
+    <button className="update-banner" onClick={() => { try { sessionStorage.removeItem("ck_reloaded_for"); } catch { /* ignora */ } reloadFor(update); }}>
+      ✨ Nuova versione di King · <b>Aggiorna</b>
+    </button>)}<ConnBanner status={connStatus} replaced={replaced}
+    onTakeBack={() => { replacedRef.current = false; setReplaced(false); socketRef.current?.connect(); }} /></>;
   // chat della stanza: montata in tutte le schermate della stanza (lobby → fine partita),
   // vive per conto suo e non fa ridisegnare il gioco quando arriva un messaggio
   const chatEl = view !== "home" && view !== "join" && state?.code
@@ -2329,6 +2338,10 @@ function Style() {
     .conn-banner.lost { background:rgba(192,57,43,.85); border-color:#e07; }
     .conn-banner.reconnecting { background:rgba(150,110,20,.85); border-color:rgba(255,210,120,.5); }
     .conn-banner.restored { background:rgba(30,120,70,.85); border-color:rgba(140,230,170,.5); }
+    .update-banner { position:fixed; z-index:260; left:50%; transform:translateX(-50%); top:calc(60px + var(--sat));
+      padding:10px 16px; border-radius:999px; border:1px solid rgba(217,178,95,.6); background:rgba(14,40,28,.96); color:var(--paper);
+      font-size:13.5px; box-shadow:0 8px 24px rgba(0,0,0,.45); white-space:nowrap; -webkit-appearance:none; cursor:pointer; }
+    .update-banner b { color:var(--gold); }
     .conn-banner.replaced { pointer-events:auto; background:rgba(20,40,30,.92); border-color:rgba(217,178,95,.5); }
     .conn-banner.replaced button { margin-left:8px; padding:2px 9px; border-radius:999px; border:none;
       background:var(--gold); color:#1a1205; font:700 11px inherit; cursor:pointer; }

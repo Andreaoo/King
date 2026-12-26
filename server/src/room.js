@@ -62,6 +62,7 @@ export class GameRoom {
         this.negotiatedTrump = null;      // seme dichiarato per "Seme scelto"
         this.usedNegatives = [];          // negative già giocate: una sola volta a partita
         this.positiveLeft = [3, 3];       // ogni squadra chiama 3 positive
+        this.hiddenTrumpUsed = [false, false]; // "Senza Briscola": una sola volta per coppia
         this.negativeLeft = [4, 4];       // ...e 4 negative
         this.phase = null;                // "propose" | "decide"
         this.proposer = 0;                // chi propone le due modalità
@@ -172,11 +173,14 @@ export class GameRoom {
     availableFor(t) {
         return Object.keys(CONFIG.modes).filter((k) =>
             CONFIG.modes[k].positive
-                ? this.positiveLeft[t] > 0
+                ? this.positiveLeft[t] > 0 && !(k === "hiddenTrump" && this.hiddenTrumpUsed[t])
                 : this.negativeLeft[t] > 0 && !this.usedNegatives.includes(k));
     }
     consumeMode(key, t) {
-        if (CONFIG.modes[key].positive) this.positiveLeft[t] = Math.max(0, this.positiveLeft[t] - 1);
+        if (CONFIG.modes[key].positive) {
+            this.positiveLeft[t] = Math.max(0, this.positiveLeft[t] - 1);
+            if (key === "hiddenTrump") this.hiddenTrumpUsed[t] = true;
+        }
         else { this.usedNegatives.push(key); this.negativeLeft[t] = Math.max(0, this.negativeLeft[t] - 1); }
     }
     matchOver() { return !this.availableFor(0).length && !this.availableFor(1).length; }
@@ -346,10 +350,27 @@ export class GameRoom {
         if (this.status === "playing") this.scheduleBot();
     }
 
+    // Gioco a coppie: i compagni stanno SEMPRE uno di fronte all'altro, qualunque
+    // sia l'ordine di ingresso o la squadra scelta in sala d'attesa. Riordina i
+    // posti così: blu ai posti 0 e 2, rossa ai posti 1 e 3 (il turno è seat+1,
+    // quindi le squadre giocano anche a turno alterno).
+    seatPartnersOpposite() {
+        const blu = this.players.filter((_, i) => this.teamOf(i) === 0);
+        const rossa = this.players.filter((_, i) => this.teamOf(i) === 1);
+        if (blu.length !== 2 || rossa.length !== 2) return;
+        this.players = [blu[0], rossa[0], blu[1], rossa[1]];
+        this.teams = [0, 1, 0, 1];
+        this.players.forEach((p, i) => {
+            p.seat = i;
+            if (p.bot) p.id = `bot-${this.code}-s${i}`;
+        });
+    }
+
     // -------- avvio partita --------
     start() {
         if (!this.teamsValid()) return;          // 2 contro 2 obbligatorio
         this.fillWithBots();
+        if (this.gameType === "teams") this.seatPartnersOpposite();
         // chi gioca questa partita (per le statistiche): fotografia all'avvio
         this.gameId = this.newGameId ? this.newGameId() : null;
         this.startedAt = Date.now();
@@ -361,6 +382,7 @@ export class GameRoom {
         this.scoreHistory = [];   // una voce per mano giocata: per il grafico finale
         this.modeIndex = 0;
         this.usedNegatives = []; this.positiveLeft = [3, 3]; this.negativeLeft = [4, 4];
+        this.hiddenTrumpUsed = [false, false];
         this.handsPlayed = 0; this.negotiatedKey = null;
         // sorteggio iniziale: estrai a caso chi comincia
         this.startSeat = Math.floor(Math.random() * 4);
@@ -411,9 +433,11 @@ export class GameRoom {
             .filter((x) => x && disp.includes(x.key))
             .slice(0, 2)
             .map((x) => ({ key: x.key, trump: x.key === "chosenTrump" ? x.trump : null }));
-        // due modalità distinte e, se c'è "Seme scelto", il seme dichiarato
-        if (clean.length !== Math.min(2, disp.length)) return;
-        if (new Set(clean.map((x) => x.key)).size !== clean.length) return;
+        // due proposte distinte e, per "Seme scelto", il seme dichiarato.
+        // "Seme scelto" può comparire due volte, con due semi diversi
+        // (es. briscola a picche + briscola a fiori).
+        if (clean.length !== 2 && clean.length !== Math.min(2, disp.length)) return;
+        if (new Set(clean.map((x) => `${x.key}:${x.trump}`)).size !== clean.length) return;
         if (clean.some((x) => x.key === "chosenTrump" && !SUITS.includes(x.trump))) return;
         this.proposals = clean;
         this.phase = "decide";
@@ -432,7 +456,8 @@ export class GameRoom {
     applyDecision(key, trump) {
         if (this.status !== "choosing") return;              // già decisa: non si cambia
         const t = this.teamOf(this.proposer);                // contratta la coppia del proponente
-        const proposta = this.proposals.find((x) => x.key === key);
+        // con due "Seme scelto" proposti conta anche il seme per capire quale
+        const proposta = this.proposals.find((x) => x.key === key && (key !== "chosenTrump" || x.trump === trump));
         const ammessa = proposta || this.availableFor(t).includes(key);
         if (!ammessa) return;
         const seme = proposta ? proposta.trump : trump;
@@ -855,6 +880,7 @@ export class GameRoom {
             positiveLeft: this.positiveLeft,
             negativeLeft: this.negativeLeft,
             usedNegatives: this.usedNegatives,
+            hiddenTrumpUsed: this.hiddenTrumpUsed,
             phase: this.phase,                 // "propose" | "decide" | null
             proposer: this.proposer,
             decider: this.decider,

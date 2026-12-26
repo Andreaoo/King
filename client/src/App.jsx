@@ -995,7 +995,9 @@ function ModeChoiceBody({ s, onPropose, onDecide }) {
 
   const cella = (k, onClick, extra = "") => {
     const pos = POSITIVE_MODES.includes(k);
-    const gia = !pos && (s.usedNegatives || []).includes(k);
+    const gia = pos
+      ? k === "hiddenTrump" && !!(s.hiddenTrumpUsed || [])[(s.teams || [])[io]]   // una volta per coppia
+      : (s.usedNegatives || []).includes(k);
     const off = !disp.includes(k);
     return (
       <button key={k} className={`mode-btn ${off ? "used" : ""} ${extra}`} disabled={off} onClick={onClick}>
@@ -1018,13 +1020,28 @@ function ModeChoiceBody({ s, onPropose, onDecide }) {
           {piano}<div className="waiting">In attesa…</div>
         </div>
       );
-    const seme = sel.find((x) => x.key === "chosenTrump");
-    const pronto = sel.length === Math.min(2, disp.length) && (!seme || seme.trump);
+    // "Seme scelto" può essere proposto due volte, con due semi diversi
+    // (es. briscola a picche + briscola a fiori): ogni seme è una proposta.
+    const semi = sel.filter((x) => x.key === "chosenTrump");
+    const seme = semi[0];
+    const pronto = (sel.length === 2 || sel.length === Math.min(2, disp.length)) && semi.every((x) => x.trump);
     const toggle = (k) => setSel((prev) => {
-      const i = prev.findIndex((x) => x.key === k);
-      if (i >= 0) return prev.filter((x) => x.key !== k);
+      if (prev.some((x) => x.key === k)) return prev.filter((x) => x.key !== k);
       if (prev.length >= 2) return prev;
       return [...prev, { key: k, trump: null }];
+    });
+    const toggleSuit = (su) => setSel((prev) => {
+      const ct = prev.filter((x) => x.key === "chosenTrump");
+      if (ct.some((x) => x.trump === su)) {                    // già scelto: lo toglie
+        return ct.length > 1
+          ? prev.filter((x) => !(x.key === "chosenTrump" && x.trump === su))
+          : prev.map((x) => (x.key === "chosenTrump" ? { ...x, trump: null } : x));
+      }
+      const vuoto = prev.findIndex((x) => x.key === "chosenTrump" && !x.trump);
+      if (vuoto >= 0) return prev.map((x, i) => (i === vuoto ? { ...x, trump: su } : x));
+      if (prev.length < 2) return [...prev, { key: "chosenTrump", trump: su }];  // secondo seme
+      if (ct.length === 1) return prev.map((x) => (x.key === "chosenTrump" ? { ...x, trump: su } : x));
+      return prev;
     });
     return (
       <div className="mode-pane">
@@ -1038,11 +1055,12 @@ function ModeChoiceBody({ s, onPropose, onDecide }) {
         </div>
         {seme && (
           <>
-            <div className="side-title" style={{ marginTop: 14 }}>Seme per «Seme scelto» — va dichiarato ora</div>
+            <div className="side-title" style={{ marginTop: 14 }}>Seme per «Seme scelto» — va dichiarato ora
+              (puoi sceglierne due: valgono come le due proposte)</div>
             <div className="mode-grid">
               {SUITS.map((su) => (
-                <button key={su} className={`mode-btn suit ${seme.trump === su ? "sel" : ""} ${SUIT_RED[su] ? "red" : ""}`}
-                  onClick={() => setSel((prev) => prev.map((x) => x.key === "chosenTrump" ? { ...x, trump: su } : x))}>
+                <button key={su} className={`mode-btn suit ${semi.some((x) => x.trump === su) ? "sel" : ""} ${SUIT_RED[su] ? "red" : ""}`}
+                  onClick={() => toggleSuit(su)}>
                   {SUIT_SYMBOL[su]} {SUIT_NAME[su]}
                 </button>
               ))}
@@ -1081,7 +1099,8 @@ function ModeChoiceBody({ s, onPropose, onDecide }) {
         {piano}{propBox}<div className="waiting">In attesa…</div>
       </div>
     );
-  const alt = disp.filter((k) => !prop.some((x) => x.key === k));
+  // "Seme scelto" resta fra le alternative: il compagno può chiederlo con un altro seme
+  const alt = disp.filter((k) => k === "chosenTrump" || !prop.some((x) => x.key === k));
   return (
     <div className="mode-pane">
       <h2 className="mc-title">Tocca a te</h2>
@@ -1094,9 +1113,10 @@ function ModeChoiceBody({ s, onPropose, onDecide }) {
       </div>
       {altKey === "chosenTrump" && (
         <>
-          <div className="side-title" style={{ marginTop: 14 }}>Dichiara il seme</div>
+          <div className="side-title" style={{ marginTop: 14 }}>Dichiara il seme che imponi al compagno</div>
           <div className="mode-grid">
-            {SUITS.map((su) => (
+            {/* i semi già proposti si accettano dall'elenco sopra: qui solo gli altri */}
+            {SUITS.filter((su) => !prop.some((x) => x.key === "chosenTrump" && x.trump === su)).map((su) => (
               <button key={su} className={`mode-btn suit ${SUIT_RED[su] ? "red" : ""}`}
                 onClick={() => onDecide("chosenTrump", su)}>
                 {SUIT_SYMBOL[su]} {SUIT_NAME[su]}

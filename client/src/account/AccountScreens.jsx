@@ -213,6 +213,12 @@ export function ProfileScreen({ account, onBack, onStats, onLoggedOut, serverUrl
       ) : <button className="btn ghost wide" onClick={() => setPw({ a: "", b: "" })}>🔑 CAMBIA PASSWORD</button>}
       <button className="btn ghost wide" onClick={logout}>ESCI DALL’ACCOUNT</button>
       <button className="btn danger-ghost wide" disabled={busy} onClick={del}>ELIMINA ACCOUNT</button>
+      <div className="acc-card">
+        {/* versione che questo dispositivo sta usando: serve a capire se l'aggiornamento è arrivato */}
+        <div className="acc-row"><span>Ultimo aggiornamento app</span>
+          <b>{new Date(__BUILD_TIME__).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}
+            {__BUILD_COMMIT__ && <span style={{ opacity: .6, fontWeight: 400 }}> · {__BUILD_COMMIT__}</span>}</b></div>
+      </div>
     </div>
   );
 }

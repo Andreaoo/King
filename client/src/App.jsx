@@ -652,7 +652,6 @@ function Home({ view, setView, name, setName, difficulty, setDifficulty, gameTyp
           srcSet="/brand/king-home.jpg 960w, /brand/king-home@2x.jpg 1440w"
           sizes="(max-width: 540px) calc(100vw - 32px), 500px" alt="" width="960" height="640" />
         <h1 className="sr-only">King</h1>
-        <p className="home-sub">Barbu · 13 mani · multiplayer online</p>
       </div>
       <div className="home-panel">{body}</div>
       {error && <p className="err" role="alert">{error}</p>}
@@ -1742,7 +1741,6 @@ function Style() {
       background:linear-gradient(180deg,#fbeab8 0%,#e2bd68 48%,#a87d2e 100%);
       -webkit-background-clip:text; background-clip:text; color:transparent;
       filter:drop-shadow(0 3px 10px rgba(0,0,0,.45)); }
-    .home-sub { color:#d7e7dc; margin:0; letter-spacing:.06em; font-size:14px; }
     .home-suits { display:flex; justify-content:center; gap:14px; margin-top:10px; font-size:15px;
       color:rgba(246,241,230,.55); }
     .home-suits .r { color:rgba(255,140,122,.75); }

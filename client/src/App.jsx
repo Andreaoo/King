@@ -5,6 +5,7 @@ import ScoreChart from "./ScoreChart.jsx";
 import LuckBoard from "./LuckBoard.jsx";
 import { useFelt, feltStyle, FeltPicker, FeltLayer } from "./Felt.jsx";
 import { useUpdate, reloadFor } from "./updater.js";
+import { reloadApp } from "./exitGuard.js";
 import { useAccount } from "./account/useAccount.js";
 import { getGuest, supabase } from "./account/supabase.js";
 import { AuthForms, ProfileScreen, StatsScreen, Avatar, ACCOUNT_CSS } from "./account/AccountScreens.jsx";
@@ -743,7 +744,7 @@ function Connecting() {
             gratuito potrebbe essersi addormentato: il primo avvio richiede
             <b> 30-50 secondi</b>.
           </p>
-          <button className="btn ghost wide" onClick={() => window.location.reload()}>
+          <button className="btn ghost wide" onClick={reloadApp}>
             RIPROVA
           </button>
         </div>
@@ -852,7 +853,7 @@ function Lobby({ state, pid, onStart, onConfig, onSetTeam, onLeave, onKick, onRe
   return (
     <div className="lobby-page">
     <div className="lobby">
-      <button className="link-back" onClick={onLeave}>← Esci</button>
+      <button className="link-back" onClick={() => { if (confirm("Uscire dalla stanza?")) onLeave(); }}>← Esci</button>
       <div className="lobby-brand">KING</div>
       <div className="lobby-name">{state.roomName}</div>
 
@@ -1429,7 +1430,7 @@ function EndScreen({ s, isOwner, onNext, onLeave }) {
         ) : isOwner ? (
           <button className="btn primary wide" onClick={next} disabled={sent}>MANO SUCCESSIVA →</button>
         ) : <div className="waiting">In attesa del proprietario…</div>}
-        {!isOver && <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={onLeave}>Esci</button>}
+        {!isOver && <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={() => { if (confirm("Uscire dalla partita?")) onLeave(); }}>Esci</button>}
       </div>
       </div>
     );
@@ -1481,7 +1482,7 @@ function EndScreen({ s, isOwner, onNext, onLeave }) {
               {s.modeIndex + 1 >= 13 ? "CLASSIFICA FINALE" : "MANO SUCCESSIVA →"}
             </button>
           ) : <div className="waiting">In attesa del proprietario…</div>}
-          <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={onLeave}>Esci</button>
+          <button className="btn ghost wide" style={{ marginTop: 10 }} onClick={() => { if (confirm("Uscire dalla partita?")) onLeave(); }}>Esci</button>
         </>
       )}
     </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from "react";
+import { reloadApp } from "./exitGuard.js";
 
 // Schermata di avvio: sfondo verde, icona grande dell'app e barra di caricamento.
 // Resta sopra a tutto finché l'app non è pronta (evento "ck:ready" da App), poi sfuma.
@@ -36,7 +37,7 @@ export default function Splash() {
       <div className="ck-splash-bar"><div className="ck-splash-fill" style={{ width: `${pct}%` }} /></div>
       <p className="ck-splash-msg">{msg}</p>
       {t > 75 && !done && (
-        <button className="ck-splash-retry" onClick={() => window.location.reload()}>RIPROVA</button>
+        <button className="ck-splash-retry" onClick={reloadApp}>RIPROVA</button>
       )}
     </div>
   );

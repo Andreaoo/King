@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { reloadApp } from "./exitGuard.js";
 
 // Aggiornamento automatico dell'app installata (iPhone/Android): l'app sulla Home resta
 // spesso aperta in memoria e non si ricarica mai da sola. Qui si controlla, all'apertura e
@@ -45,6 +46,6 @@ export function reloadFor(version) {
   } catch { /* ignora */ }
   // il service worker deve prendere la pagina nuova: si chiede anche a lui di aggiornarsi
   navigator.serviceWorker?.getRegistration?.().then((r) => r?.update()).catch(() => {});
-  setTimeout(() => location.reload(), 300);
+  setTimeout(reloadApp, 300);
   return true;
 }
